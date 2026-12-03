@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("todolist.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2aac2ddcb8e95cd5b69aa7d5d160d232dec3d11c")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f6f6fb4c033905598736074e0fe6b4c9a2c53360")]
 [assembly: System.Reflection.AssemblyProductAttribute("todolist.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("todolist.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

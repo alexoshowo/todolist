@@ -1,8 +1,11 @@
 {
   "version": 2,
-  "dgSpecHash": "Y/WqSO2MJ/I=",
+  "dgSpecHash": "JE7jmWdQ0ME=",
   "success": true,
-  "projectFilePath": "/Users/alexosh-mac/university/.net/todolist/todolist.csproj",
-  "expectedPackageFiles": [],
+  "projectFilePath": "/Users/alexosh-mac/university/dotnet/todolist/todolist.csproj",
+  "expectedPackageFiles": [
+    "/Users/alexosh-mac/.nuget/packages/microsoft.extensions.dependencyinjection/11.0.0/microsoft.extensions.dependencyinjection.11.0.0.nupkg.sha512",
+    "/Users/alexosh-mac/.nuget/packages/microsoft.extensions.dependencyinjection.abstractions/11.0.0/microsoft.extensions.dependencyinjection.abstractions.11.0.0.nupkg.sha512"
+  ],
   "logs": []
 }

@@ -1,5 +1,11 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using todolist.Models;
+using todolist.Services;
+using todolist.Storage;
+using Task = todolist.Models.Task;
+using TaskStatus = todolist.Models.TaskStatus;
 
 namespace todolist;
 
@@ -11,87 +17,114 @@ internal static class Program
         string taskFilePath = Path.Combine(dataDirectory, "tasks.json");
         string logFilePath = Path.Combine(dataDirectory, "task-manager.log");
 
-        TaskStorage storage = new JsonTaskStorage(taskFilePath);
-        AppLogger logger = new AppLogger(logFilePath);
-        TaskService service;
+        using ServiceProvider provider = ConfigureServices(taskFilePath, logFilePath);
+        IAppLogger logger = provider.GetRequiredService<IAppLogger>();
+        ITaskService service = provider.GetRequiredService<ITaskService>();
+
+        RunMenu(service, logger);
+    }
+
+    private static ServiceProvider ConfigureServices(string taskFilePath, string logFilePath)
+    {
+        ServiceCollection services = new();
+        services.AddSingleton<ITaskStorage>(_ => new JsonTaskStorage(taskFilePath));
+        services.AddSingleton<IAppLogger>(_ => new AppLogger(logFilePath));
+        services.AddSingleton<ITaskService>(CreateTaskService);
+        return services.BuildServiceProvider();
+    }
+
+    private static ITaskService CreateTaskService(IServiceProvider provider)
+    {
+        ITaskStorage storage = provider.GetRequiredService<ITaskStorage>();
+        IAppLogger logger = provider.GetRequiredService<IAppLogger>();
 
         try
         {
             List<Task> savedTasks = storage.Load();
-            service = new TaskService(storage, savedTasks);
-            logger.Info($"Application started; loaded {service.GetAllTasks().Count} task(s).");
+            logger.Info($"Application started; loaded {savedTasks.Count} task(s).");
+            return new TaskService(storage, savedTasks);
         }
         catch (Exception exception) when (
             exception is IOException ||
             exception is JsonException ||
             exception is UnauthorizedAccessException)
         {
-            service = new TaskService(storage);
             logger.Error($"Could not load tasks: {exception.Message}");
             Console.WriteLine("Saved tasks could not be loaded. Starting with an empty list.");
             Pause();
+            return new TaskService(storage);
         }
-
-        RunMenu(service, logger);
     }
 
-    private static void RunMenu(TaskService service, AppLogger logger)
+    private static void RunMenu(ITaskService service, IAppLogger logger)
     {
         bool isRunning = true;
+        TaskStatus? statusFilter = null;
 
         while (isRunning)
         {
             ClearScreen();
 
-            Console.WriteLine("=== TASK TRACKER ===");
-            Console.WriteLine("1. Show all tasks");
-            Console.WriteLine("2. Add task");
-            Console.WriteLine("3. Manage task");
-            Console.WriteLine("4. Search tasks");
-            Console.WriteLine("5. Show open tasks");
-            Console.WriteLine("6. Show completed tasks");
-            Console.WriteLine("0. Save and exit");
-            Console.Write("\nSelect an option: ");
+            IReadOnlyList<Task> tasks = statusFilter.HasValue
+                ? service.GetTasksByStatus(statusFilter.Value)
+                : service.GetAllTasks();
 
-            string? choice = Console.ReadLine();
+            string heading = statusFilter switch
+            {
+                TaskStatus.Open => "=== TASK TRACKER (Open) ===",
+                TaskStatus.Completed => "=== TASK TRACKER (Completed) ===",
+                _ => "=== TASK TRACKER (All) ==="
+            };
+
+            Console.WriteLine($"{heading}\n");
+            RenderTaskList(tasks, statusFilter);
+
+            Console.WriteLine("----------------------------------------");
+            Console.WriteLine("Actions:");
+            Console.WriteLine("  [A] Add task      [M] Manage task    [S] Search");
+            Console.WriteLine("  [1] Show all      [2] Show open      [3] Show completed");
+            Console.WriteLine("  [Q] Save and exit");
+            Console.Write("\nKey: ");
+
+            string choice = ReadLineOrEmpty().Trim().ToUpperInvariant();
 
             try
             {
                 switch (choice)
                 {
-                    case "1":
-                        ShowTasks(service);
-                        break;
-
-                    case "2":
+                    case "A":
                         AddTask(service);
                         Save(service, logger);
                         break;
 
-                    case "3":
+                    case "M":
                         ManageTask(service, logger);
                         break;
 
-                    case "4":
+                    case "S":
                         SearchTasks(service);
                         break;
 
-                    case "5":
-                        ShowTasks(service, TaskStatus.Open);
+                    case "1":
+                        statusFilter = null;
                         break;
 
-                    case "6":
-                        ShowTasks(service, TaskStatus.Completed);
+                    case "2":
+                        statusFilter = TaskStatus.Open;
                         break;
 
-                    case "0":
+                    case "3":
+                        statusFilter = TaskStatus.Completed;
+                        break;
+
+                    case "Q":
                         Save(service, logger);
                         logger.Info("Application closed.");
                         isRunning = false;
                         break;
 
                     default:
-                        Console.WriteLine("Invalid option.");
+                        Console.WriteLine("Invalid key.");
                         Pause();
                         break;
                 }
@@ -108,58 +141,47 @@ internal static class Program
         }
     }
 
-    private static void ShowTasks(TaskService service, TaskStatus? statusFilter = null)
+    private static void RenderTaskList(IReadOnlyList<Task> tasks, TaskStatus? statusFilter = null)
     {
-        ClearScreen();
-
-        IReadOnlyList<Task> tasks = statusFilter.HasValue
-            ? service.GetTasksByStatus(statusFilter.Value)
-            : service.GetAllTasks();
-
-        string heading = statusFilter switch
-        {
-            TaskStatus.Open => "=== OPEN TASKS ===",
-            TaskStatus.Completed => "=== COMPLETED TASKS ===",
-            _ => "=== YOUR TASKS ==="
-        };
-
-        Console.WriteLine($"{heading}\n");
-
         if (tasks.Count == 0)
         {
-            Console.WriteLine("No tasks found.");
-        }
-        else
-        {
-            for (int i = 0; i < tasks.Count; i++)
+            string emptyMessage = statusFilter switch
             {
-                Task task = tasks[i];
-                string status = task.IsCompleted ? "[DONE]" : "[OPEN]";
-                string due = task.DueDate.HasValue ? task.DueDate.Value.ToString("yyyy-MM-dd") : "None";
-                string tags = task.Tags.Count > 0 ? string.Join(", ", task.Tags) : "None";
+                TaskStatus.Open => "No open tasks available.",
+                TaskStatus.Completed => "No completed tasks available.",
+                _ => "No tasks available."
+            };
 
-                Console.WriteLine($"{i + 1}. {status} {task.Title} ({task.Priority})");
-                Console.WriteLine($"   Due date: {due} | Tags: {tags}");
-                Console.WriteLine($"   Description: {(string.IsNullOrWhiteSpace(task.Description) ? "None" : task.Description)}");
-
-                if (task.Subtasks.Count > 0)
-                {
-                    Console.WriteLine($"   Subtasks: {task.Subtasks.Count}");
-                }
-
-                if (task.Times.Count > 0)
-                {
-                    Console.WriteLine($"   Time spent: {task.GetTotalTimeSpent():hh\\:mm}");
-                }
-
-                Console.WriteLine();
-            }
+            Console.WriteLine($"{emptyMessage}\n");
+            return;
         }
 
-        Pause();
+        for (int i = 0; i < tasks.Count; i++)
+        {
+            Task task = tasks[i];
+            string status = task.IsCompleted ? "[DONE]" : "[OPEN]";
+            string due = task.DueDate.HasValue ? task.DueDate.Value.ToString("yyyy-MM-dd") : "None";
+            string tags = task.Tags.Count > 0 ? string.Join(", ", task.Tags) : "None";
+
+            Console.WriteLine($"{i + 1}. {status} {task.Title} ({task.Priority})");
+            Console.WriteLine($"   Due date: {due} | Tags: {tags}");
+            Console.WriteLine($"   Description: {(string.IsNullOrWhiteSpace(task.Description) ? "None" : task.Description)}");
+
+            if (task.Subtasks.Count > 0)
+            {
+                Console.WriteLine($"   Subtasks: {task.Subtasks.Count}");
+            }
+
+            if (task.Times.Count > 0)
+            {
+                Console.WriteLine($"   Time spent: {task.GetTotalTimeSpent():hh\\:mm}");
+            }
+
+            Console.WriteLine();
+        }
     }
 
-    private static void AddTask(TaskService service)
+    private static void AddTask(ITaskService service)
     {
         ClearScreen();
         Console.WriteLine("=== ADD TASK ===\n");
@@ -179,7 +201,7 @@ internal static class Program
         Pause();
     }
 
-    private static void ManageTask(TaskService service, AppLogger logger)
+    private static void ManageTask(ITaskService service, IAppLogger logger)
     {
         ClearScreen();
 
@@ -286,7 +308,7 @@ internal static class Program
         }
     }
 
-    private static void EditTask(TaskService service, Task task)
+    private static void EditTask(ITaskService service, Task task)
     {
         ClearScreen();
         Console.WriteLine("=== EDIT TASK ===\n");
@@ -335,7 +357,7 @@ internal static class Program
         Pause();
     }
 
-    private static void LogTime(Task task)
+    private static void LogTime(ITimeTrackable item)
     {
         Console.Write("Duration in minutes: ");
         if (!int.TryParse(Console.ReadLine(), out int minutes) || minutes <= 0)
@@ -346,7 +368,7 @@ internal static class Program
         Console.Write("Note (optional): ");
         string note = ReadLineOrEmpty();
 
-        task.AddTime(DateTime.Now, TimeSpan.FromMinutes(minutes), note);
+        item.AddTime(DateTime.Now, TimeSpan.FromMinutes(minutes), note);
         Console.WriteLine("Time entry logged.");
         Pause();
     }
@@ -371,7 +393,7 @@ internal static class Program
         Pause();
     }
 
-    private static void SearchTasks(TaskService service)
+    private static void SearchTasks(ITaskService service)
     {
         ClearScreen();
         Console.WriteLine("=== SEARCH TASKS ===\n");
@@ -471,7 +493,7 @@ internal static class Program
         return Console.ReadLine() ?? string.Empty;
     }
 
-    private static void Save(TaskService service, AppLogger logger)
+    private static void Save(ITaskService service, IAppLogger logger)
     {
         service.Save();
         logger.Info($"Saved {service.GetAllTasks().Count} task(s).");

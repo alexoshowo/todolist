@@ -1,8 +1,7 @@
 using System.Text.Json.Serialization;
 
-namespace todolist;
+namespace todolist.Models;
 
-/// <summary>Records one period of time spent working on a task.</summary>
 public sealed class Time
 {
     public DateTime StartedAt { get; private set; }

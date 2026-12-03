@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace todolist;
+namespace todolist.Models;
 
 public enum TaskPriority
 {
@@ -15,7 +15,7 @@ public enum TaskStatus
     Completed
 }
 
-public class Task
+public class Task : ICompletable, ITimeTrackable
 {
     public string Title { get; private set; }
     public string Description { get; private set; }

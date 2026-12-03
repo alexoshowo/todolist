@@ -1,9 +1,8 @@
 using System.Text.Json.Serialization;
 
-namespace todolist;
+namespace todolist.Models;
 
-/// <summary>Groups projects by a broad part of a person's life or work.</summary>
-public sealed class Area
+public sealed class Area : INamedItem
 {
     public string Name { get; private set; }
     public string Description { get; private set; }

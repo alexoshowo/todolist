@@ -1,8 +1,9 @@
 using System.Text.Json;
+using Task = todolist.Models.Task;
 
-namespace todolist;
+namespace todolist.Storage;
 
-public sealed class JsonTaskStorage : TaskStorage
+public sealed class JsonTaskStorage : ITaskStorage
 {
     private readonly string _filePath;
     private readonly JsonSerializerOptions _options = new()
@@ -15,7 +16,7 @@ public sealed class JsonTaskStorage : TaskStorage
         _filePath = filePath;
     }
 
-    public override List<Task> Load()
+    public List<Task> Load()
     {
         if (!File.Exists(_filePath))
         {
@@ -28,7 +29,7 @@ public sealed class JsonTaskStorage : TaskStorage
         return tasks ?? new List<Task>();
     }
 
-    public override void Save(IEnumerable<Task> tasks)
+    public void Save(IEnumerable<Task> tasks)
     {
         string? directory = Path.GetDirectoryName(_filePath);
         if (!string.IsNullOrEmpty(directory))

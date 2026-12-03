@@ -1,11 +1,16 @@
-namespace todolist;
+using todolist.Models;
+using todolist.Storage;
+using Task = todolist.Models.Task;
+using TaskStatus = todolist.Models.TaskStatus;
 
-public sealed class TaskService
+namespace todolist.Services;
+
+public sealed class TaskService : ITaskService
 {
-    private readonly TaskStorage _storage;
+    private readonly ITaskStorage _storage;
     private readonly List<Task> _tasks;
 
-    public TaskService(TaskStorage storage, IEnumerable<Task>? initialTasks = null)
+    public TaskService(ITaskStorage storage, IEnumerable<Task>? initialTasks = null)
     {
         _storage = storage;
         _tasks = initialTasks is null ? new List<Task>() : new List<Task>(initialTasks);
@@ -45,9 +50,9 @@ public sealed class TaskService
         }
     }
 
-    public void SetCompletionStatus(Task task, bool isCompleted)
+    public void SetCompletionStatus(ICompletable item, bool isCompleted)
     {
-        task.SetCompletionStatus(isCompleted);
+        item.SetCompletionStatus(isCompleted);
     }
 
     public bool DeleteTask(Task task)

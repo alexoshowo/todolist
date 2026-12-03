@@ -1,6 +1,6 @@
-namespace todolist;
+namespace todolist.Services;
 
-public sealed class AppLogger
+public sealed class AppLogger : IAppLogger
 {
     private readonly string _filePath;
 

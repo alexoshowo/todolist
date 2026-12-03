@@ -1,8 +1,7 @@
 using System.Text.Json.Serialization;
 
-namespace todolist;
+namespace todolist.Models;
 
-/// <summary>Stores when work on a task is planned to start and finish.</summary>
 public sealed class Schedule
 {
     public DateTime PlannedStart { get; private set; }

@@ -100,4 +100,45 @@ public class DomainModelsTests
         Assert.Equal(nextTime, reminder.RemindAt);
         Assert.True(reminder.IsDue(nextTime));
     }
+
+    [Fact]
+    public void AreaAndProject_ShareINamedItemBehavior()
+    {
+        List<INamedItem> items =
+        [
+            new Area("Work", "Job"),
+            new Project("API", "Backend")
+        ];
+
+        foreach (INamedItem item in items)
+        {
+            item.Rename($"{item.Name} Updated");
+            item.ChangeDescription("Shared description");
+        }
+
+        Assert.Equal("Work Updated", items[0].Name);
+        Assert.Equal("API Updated", items[1].Name);
+        Assert.All(items, item => Assert.Equal("Shared description", item.Description));
+    }
+
+    [Fact]
+    public void TaskAndSubtask_ImplementICompletableAndITimeTrackable()
+    {
+        var task = new todolist.Models.Task("Parent", null);
+        var subtask = task.AddSubtask("Child");
+
+        List<ICompletable> completables = [task, subtask];
+        foreach (ICompletable completable in completables)
+        {
+            completable.Complete();
+        }
+        Assert.All(completables, c => Assert.True(c.IsCompleted));
+
+        List<ITimeTrackable> trackables = [task, subtask];
+        foreach (ITimeTrackable trackable in trackables)
+        {
+            trackable.AddTime(new DateTime(2026, 12, 2, 10, 0, 0), TimeSpan.FromMinutes(20));
+        }
+        Assert.All(trackables, t => Assert.Equal(TimeSpan.FromMinutes(20), t.GetTotalTimeSpent()));
+    }
 }

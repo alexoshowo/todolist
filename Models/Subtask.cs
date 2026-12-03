@@ -1,8 +1,7 @@
 using System.Text.Json.Serialization;
 
-namespace todolist;
+namespace todolist.Models;
 
-/// <summary>A task that is stored as a smaller part of another task.</summary>
 public sealed class Subtask : Task
 {
     public Subtask(string title, string? description = null, TaskPriority priority = TaskPriority.Medium)

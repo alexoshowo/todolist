@@ -1,9 +1,8 @@
 using System.Text.Json.Serialization;
 
-namespace todolist;
+namespace todolist.Models;
 
-/// <summary>A named group of related tasks, optionally organized under an area.</summary>
-public sealed class Project
+public sealed class Project : INamedItem
 {
     public string Name { get; private set; }
     public string Description { get; private set; }

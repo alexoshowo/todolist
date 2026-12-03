@@ -1,8 +1,7 @@
 using System.Text.Json.Serialization;
 
-namespace todolist;
+namespace todolist.Models;
 
-/// <summary>Stores a reminder time and whether the reminder has been sent.</summary>
 public sealed class Reminder
 {
     public DateTime RemindAt { get; private set; }

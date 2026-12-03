@@ -8,13 +8,13 @@ namespace todolist.Tests;
 
 public class TaskServiceTests
 {
-    private sealed class InMemoryTaskStorage : TaskStorage
+    private sealed class InMemoryTaskStorage : ITaskStorage
     {
         public List<Task> SavedTasks { get; private set; } = new();
 
-        public override List<Task> Load() => new(SavedTasks);
+        public List<Task> Load() => new(SavedTasks);
 
-        public override void Save(IEnumerable<Task> tasks)
+        public void Save(IEnumerable<Task> tasks)
         {
             SavedTasks = new List<Task>(tasks);
         }
@@ -87,5 +87,21 @@ public class TaskServiceTests
         Assert.Equal(openTask, open[0]);
         Assert.Single(completed);
         Assert.Equal(doneTask, completed[0]);
+    }
+
+    [Fact]
+    public void ServiceInterfaces_SupportPolymorphicTaskAndSubtaskCompletion()
+    {
+        ITaskStorage storage = new InMemoryTaskStorage();
+        ITaskService service = new TaskService(storage);
+
+        var task = service.AddTask("Parent", null);
+        var subtask = task.AddSubtask("Child");
+
+        service.SetCompletionStatus(task, true);
+        service.SetCompletionStatus(subtask, true);
+
+        Assert.True(task.IsCompleted);
+        Assert.True(subtask.IsCompleted);
     }
 }
